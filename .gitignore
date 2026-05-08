@@ -1,0 +1,60 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- Virtual Environment ---
+.venv/
+venv/
+ENV/
+env/
+pyvenv.cfg
+.python-version
+
+# --- IDEs / Editors ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Testing / Linting / Type Checking ---
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.nosetests
+nosetests.xml
+coverage.xml
+*.cover
+*.gcov
+.conan/
+
+# --- OS Specific ---
+Thumbs.db
+db.files
+Desktop.ini
+.DS_Store
+.AppleDouble
+.LSOverride
