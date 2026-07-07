@@ -1,5 +1,5 @@
 // --- Global State ---
-let pyodideInstance = null;
+const synth = new SynthCore(44100);
 let audioCtx = null;
 let scriptNode = null;
 let analyserNode = null;
@@ -40,9 +40,9 @@ function getFreq(n) {
 }
 
 // --- Initialization ---
-window.addEventListener('DOMContentLoaded', async () => {
+window.addEventListener('DOMContentLoaded', () => {
     setupPianoDOM();
-    await loadWasmEngine();
+    loadEngine();
 });
 
 // --- Create Piano Keys in DOM (Sequential sequential layout side-by-side matching PyQt) ---
@@ -79,51 +79,25 @@ function setupPianoDOM() {
     window.addEventListener('touchend', releaseNote);
 }
 
-// --- Load Pyodide WebAssembly Engine ---
-async function loadWasmEngine() {
-    const statusText = document.getElementById('loader-status');
-    try {
-        statusText.innerText = "Python WASM ランタイムを初期化しています...";
-        pyodideInstance = await loadPyodide();
-        
-        statusText.innerText = "NumPy パッケージを読み込んでいます...";
-        await pyodideInstance.loadPackage(["numpy"]);
-        
-        statusText.innerText = "音響合成モジュール (synth_core.py) を読み込んでいます...";
-        const response = await fetch("synth_core.py");
-        if (!response.ok) {
-            throw new Error("synth_core.py の取得に失敗しました。サーバーの稼働状況を確認してください。");
-        }
-        const pyCode = await response.text();
-        pyodideInstance.FS.writeFile("synth_core.py", pyCode);
-        
-        statusText.innerText = "シンセサイザーコアを生成しています...";
-        pyodideInstance.runPython(`
-            from synth_core import SynthCore
-            synth = SynthCore()
-        `);
+// --- Initialize Engine ---
+function loadEngine() {
+    // Populate waveform choices dynamically
+    populateWaveformDropdowns();
+    
+    // Setup control listeners
+    setupControls();
 
-        // Populate waveform choices dynamically from Python
-        populateWaveformDropdowns();
-        
-        // Setup control listeners
-        setupControls();
+    // Setup visualizer UI and Canvas event listeners early
+    setupVisualizerCanvases();
 
-        // Switch directly to main UI when ready
-        document.getElementById('loading-overlay').classList.remove('active');
-        
-    } catch (err) {
-        statusText.innerText = `ERROR: ${err.message}`;
-        statusText.style.color = '#ef4444';
-        console.error(err);
-    }
+    // Switch directly to main UI when ready
+    const overlay = document.getElementById('loading-overlay');
+    if (overlay) overlay.classList.remove('active');
 }
 
-// --- Fetch Waveforms from Python ---
+// --- Fetch Waveforms from SynthCore ---
 function populateWaveformDropdowns() {
-    const waveformsPy = pyodideInstance.runPython("synth.get_waveforms()");
-    const waveforms = waveformsPy.toJs();
-    waveformsPy.destroy();
+    const waveforms = synth.getWaveforms();
 
     const dropdowns = [
         document.getElementById('v0-wave'),
@@ -154,7 +128,7 @@ function setupControls() {
     masterVolSlider.addEventListener('input', (e) => {
         const val = parseFloat(e.target.value) / 100;
         masterVolVal.innerText = `Master Volume: ${e.target.value}%`;
-        pyodideInstance.runPython(`synth.set_master_volume(${val})`);
+        synth.setMasterVolume(val);
     });
 
     const voiceSliders = [
@@ -183,12 +157,12 @@ function setupControls() {
 
     // Checkboxes
     document.getElementById('chk-minor').addEventListener('change', (e) => {
-        pyodideInstance.runPython(`synth.set_minor(${e.target.checked ? 'True' : 'False'})`);
+        synth.setMinor(e.target.checked);
     });
 
     document.getElementById('chk-7th').addEventListener('change', (e) => {
         const isChecked = e.target.checked;
-        pyodideInstance.runPython(`synth.set_7th(${isChecked ? 'True' : 'False'})`);
+        synth.set7th(isChecked);
         const voice3Card = document.getElementById('voice-3');
         if (isChecked) {
             voice3Card.removeAttribute('disabled');
@@ -205,7 +179,7 @@ function setupControls() {
     });
 
     document.getElementById('chk-equal').addEventListener('change', (e) => {
-        pyodideInstance.runPython(`synth.set_equal_temperament(${e.target.checked ? 'True' : 'False'})`);
+        synth.setEqualTemperament(e.target.checked);
     });
 
 }
@@ -215,7 +189,7 @@ function updateVoiceParameters(voiceIdx) {
     const waveDd = document.getElementById(`v${voiceIdx}-wave`);
     const vol = parseFloat(volSlider.value) / 100;
     const wave = waveDd.value;
-    pyodideInstance.runPython(`synth.set_voice_params(${voiceIdx}, ${vol}, "${wave}")`);
+    synth.setVoiceParams(voiceIdx, vol, wave);
 }
 
 // --- Audio Context and Web Audio Playback Setup ---
@@ -230,7 +204,7 @@ function enableAudioEngine() {
     scriptNode = audioCtx.createScriptProcessor(BUFFER_SIZE, 0, 1);
     analyserNode = audioCtx.createAnalyser();
     
-    analyserNode.fftSize = 1024;
+    analyserNode.fftSize = 8192;
     analyserNode.smoothingTimeConstant = 0.55;
 
     // Hook up audio processing callback
@@ -245,25 +219,25 @@ function enableAudioEngine() {
     // Sync starting states with Python
     syncInitialStatesToPython();
 
+    timeData = new Uint8Array(analyserNode.frequencyBinCount);
+    freqData = new Uint8Array(analyserNode.frequencyBinCount);
+
     // Run high performance 60fps visualizations
-    setupVisualizerCanvases();
     requestAnimationFrame(renderVisualizers);
 }
 
 // Ensure first slider configurations match Web parameters perfectly
 function syncInitialStatesToPython() {
     const masterVolVal = parseFloat(document.getElementById('master-volume').value) / 100;
-    pyodideInstance.runPython(`synth.set_master_volume(${masterVolVal})`);
+    synth.setMasterVolume(masterVolVal);
 
     for (let i = 0; i < 4; i++) {
         updateVoiceParameters(i);
     }
 
-    pyodideInstance.runPython(`
-        synth.set_minor(${document.getElementById('chk-minor').checked ? 'True' : 'False'})
-        synth.set_7th(${document.getElementById('chk-7th').checked ? 'True' : 'False'})
-        synth.set_equal_temperament(${document.getElementById('chk-equal').checked ? 'True' : 'False'})
-    `);
+    synth.setMinor(document.getElementById('chk-minor').checked);
+    synth.set7th(document.getElementById('chk-7th').checked);
+    synth.setEqualTemperament(document.getElementById('chk-equal').checked);
 }
 
 // --- Real-time Audio Callback (The pipeline connecting WASM to Web Audio API) ---
@@ -282,10 +256,8 @@ function handleAudioBufferCallback(e) {
     }
 
     try {
-        // Fetch float samples from WASM Python core
-        const pyBlock = pyodideInstance.runPython(`synth.generate_block(${BUFFER_SIZE})`);
-        const jsBlock = pyBlock.toJs();
-        pyBlock.destroy(); // Crucial to prevent Pyodide WASM memory leaks
+        // Fetch float samples from JS core
+        const jsBlock = synth.generateBlock(BUFFER_SIZE);
         
         // Copy samples to browser speakers buffer and oscilloscope history
         for (let i = 0; i < BUFFER_SIZE; i++) {
@@ -295,7 +267,7 @@ function handleAudioBufferCallback(e) {
         }
         waveHistoryIdx = (waveHistoryIdx + BUFFER_SIZE) % waveHistory.length;
     } catch (err) {
-        console.error("Pyodide execution error inside audio thread:", err);
+        console.error("Execution error inside audio thread:", err);
         channelData.fill(0.0);
     }
 }
@@ -314,8 +286,8 @@ function playNote(keyEl) {
 
     currentFreq = parseFloat(keyEl.dataset.freq);
     
-    // Update Python synthesis pitch root
-    pyodideInstance.runPython(`synth.set_root_freq(${currentFreq})`);
+    // Update JS synthesis pitch root
+    synth.setRootFreq(currentFreq);
 }
 
 function releaseNote() {
@@ -330,7 +302,7 @@ function silenceSynth() {
         activeKeyEl = null;
     }
     currentFreq = 0.0;
-    pyodideInstance.runPython(`synth.set_root_freq(0.0)`);
+    synth.setRootFreq(0.0);
 }
 
 // --- High-Performance HTML5 Canvas Plot Visualizers ---
@@ -355,9 +327,6 @@ function setupVisualizerCanvases() {
 
     resizeCanvases();
     window.addEventListener('resize', resizeCanvases);
-
-    timeData = new Uint8Array(analyserNode.frequencyBinCount);
-    freqData = new Uint8Array(analyserNode.frequencyBinCount);
 }
 
 function setupPlotTabs() {
@@ -674,10 +643,8 @@ function drawWaveform() {
     const points = [];
     if (currentFreq > 0.0) {
         try {
-            // Retrieve static waveform generated in Python engine for perfect stabilization
-            const pyBlock = pyodideInstance.runPython(`synth.get_static_waveform(${requiredSamples})`);
-            const jsBlock = pyBlock.toJs();
-            pyBlock.destroy();
+            // Retrieve static waveform generated in JS engine for perfect stabilization
+            const jsBlock = synth.getStaticWaveform(requiredSamples);
             
             for (let i = 0; i < samplesCount; i++) {
                 const idx = i + offsetSamples;
@@ -878,10 +845,11 @@ function drawSpectrogram() {
     const colImg = specgCtx.createImageData(1, h);
     const pix = colImg.data;
 
-    // We have 512 frequency bins matching height h=512 1-to-1!
+    // Scale frequency bins to match the 512px height
     for (let i = 0; i < h; i++) {
+        const binIndex = Math.floor((i / h) * analyserNode.frequencyBinCount);
         // byte data (0 to 255) maps roughly to -100dB to 0dB
-        const db = (freqData[i] / 255.0) * 100 - 100;
+        const db = (freqData[binIndex] / 255.0) * 100 - 100;
 
         // Normalize between PyQt spectrogram bounds [-80dB, 5dB]
         let v = (db - (-80)) / (5 - (-80));

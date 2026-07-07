@@ -8,9 +8,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
-    <!-- Pyodide CDN -->
-    <script src="https://cdn.jsdelivr.net/pyodide/v0.26.1/full/pyodide.js"></script>
-    <link rel="stylesheet" href="styles.css?v=3">
+    <!-- SynthCore (Pure JS) -->
+    <script src="synthCore.js?v=6"></script>
+    <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
     <!-- App Container -->
@@ -124,7 +124,7 @@
                 </div>
 
                 <!-- Spectrum Plot -->
-                <div class="plot-card active" id="plot-card-1">
+                <div class="plot-card" id="plot-card-1">
                     <div class="plot-header">
                         <span class="plot-title">Spectrum (FFT)</span>
                         <span class="plot-hint">ドラッグ：移動 / ホイール：伸縮 / ダブルクリック：リセット</span>
@@ -135,7 +135,7 @@
                 </div>
 
                 <!-- Spectrogram Plot -->
-                <div class="plot-card active" id="plot-card-2">
+                <div class="plot-card" id="plot-card-2">
                     <div class="plot-header">
                         <span class="plot-title">Spectrogram</span>
                     </div>
@@ -147,17 +147,6 @@
         </main>
     </div>
 
-    <!-- Initialization Loading Overlay -->
-    <div class="overlay active" id="loading-overlay">
-        <div class="loader-content">
-            <div class="spinner"></div>
-            <h2 class="loader-title">Python WASMエンジン起動中</h2>
-            <p class="loader-status" id="loader-status">WebAssemblyバイナリを初期化しています...</p>
-        </div>
-    </div>
-
-
-
-    <script src="app.js?v=3"></script>
+    <script src="app.js?v=6"></script>
 </body>
 </html>

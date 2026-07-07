@@ -13,7 +13,7 @@ class SynthCore:
         self.is_minor: bool = False
         self.add_7th: bool = False
         self.is_equal_temperament: bool = False
-        self.master_volume: float = 0.5
+        self.master_volume: float = 0.5 * 0.15
         
         # 4 Voices: Root, Third, Fifth, Seventh
         self.voices: List[VoiceConfig] = [
@@ -45,7 +45,7 @@ class SynthCore:
         self.voices[voice_idx]['wave'] = wave
 
     def set_master_volume(self, vol: float) -> None:
-        self.master_volume = vol
+        self.master_volume = vol * 0.15
 
     def get_waveforms(self) -> List[str]:
         return ['sine', 'triangle', 'sawtooth', 'square', 'pulse', 'soft_clip', 'half_sine', 'piano', 'vocal_a', 'vocal_o', 'vocal_u', 'opera_a', 'opera_o', 'opera_u']
