@@ -115,8 +115,8 @@ function populateWaveformDropdowns() {
             dd.appendChild(opt);
         });
         
-        // Select standard presets matching PyQt state
-        dd.value = index === 3 ? 'vocal_a' : 'sine'; // Root, 3rd, 5th Default: sine. 7th: vocal_a
+        // Select standard presets
+        dd.value = 'sine'; // All voices default: sine
     });
 }
 
@@ -306,7 +306,7 @@ function silenceSynth() {
 }
 
 // --- High-Performance HTML5 Canvas Plot Visualizers ---
-let waveCanvas, waveCtx, specCanvas, specCtx, specgCanvas, specgCtx;
+let waveCanvas, waveCtx, specCanvas, specCtx, specgCanvas, specgCtx, specgAxisCanvas, specgAxisCtx;
 let timeData, freqData;
 
 function setupVisualizerCanvases() {
@@ -318,6 +318,11 @@ function setupVisualizerCanvases() {
 
     specgCanvas = document.getElementById('spectrogram-canvas');
     specgCtx = specgCanvas.getContext('2d');
+
+    specgAxisCanvas = document.getElementById('spectrogram-axis-canvas');
+    if (specgAxisCanvas) {
+        specgAxisCtx = specgAxisCanvas.getContext('2d');
+    }
 
     // Setup interactive switcher tabs for portrait view
     setupPlotTabs();
@@ -375,6 +380,19 @@ function resizeCanvases() {
     // Spectrogram has a fixed native drawing dimension 100x512 matching PyQt size, GPU scales it up smoothly
     specgCanvas.width = 100;
     specgCanvas.height = 512;
+    
+    if (specgAxisCanvas) {
+        specgAxisCanvas.width = specgCanvas.parentElement.clientWidth;
+        specgAxisCanvas.height = specgCanvas.parentElement.clientHeight;
+        
+        // Initial drawing of the axis to show immediately
+        drawSpectrogramAxis();
+    }
+    
+    // Draw initial static state if audio engine is not running yet
+    if (!isEngineReady) {
+        renderVisualizers();
+    }
 }
 
 // --- Dynamic Canvas Click, Drag & Touch Interactions for Zoom & Scroll ---
@@ -545,12 +563,13 @@ function setupCanvasInteractions() {
 }
 
 function renderVisualizers() {
-    if (!isEngineReady) return;
-    requestAnimationFrame(renderVisualizers);
+    if (isEngineReady && analyserNode) {
+        requestAnimationFrame(renderVisualizers);
 
-    // Grab latest block data
-    analyserNode.getByteTimeDomainData(timeData);
-    analyserNode.getByteFrequencyData(freqData);
+        // Grab latest block data
+        analyserNode.getByteTimeDomainData(timeData);
+        analyserNode.getByteFrequencyData(freqData);
+    }
 
     // Render components
     drawWaveform();
@@ -620,10 +639,10 @@ function drawWaveform() {
     // --- 2. Amplitude Axis (Y Axis) ---
     waveCtx.textAlign = 'right';
     waveCtx.textBaseline = 'middle';
-    const yTicks = [1.5, 1.0, 0.5, 0.0, -0.5, -1.0, -1.5]; // PyQt limits -1.5 to 1.5
+    const yTicks = [0.5, 0.25, 0.0, -0.25, -0.5]; // New limits -0.5 to 0.5
     
     yTicks.forEach(tick => {
-        const yNorm = (1.5 - tick) / 3.0; // Map -1.5..1.5 to 0..1
+        const yNorm = (0.5 - tick) / 1.0; // Map -0.5..0.5 to 0..1
         const y = padTop + yNorm * plotHeight;
 
         waveCtx.beginPath();
@@ -632,7 +651,7 @@ function drawWaveform() {
         waveCtx.lineTo(w - padRight, y);
         waveCtx.stroke();
 
-        waveCtx.fillText(tick.toFixed(1), padLeft - 6, y);
+        waveCtx.fillText(tick.toFixed(2), padLeft - 6, y);
     });
 
     // --- 3. Slice and plot static stabilized data from engine ---
@@ -668,7 +687,7 @@ function drawWaveform() {
     for (let i = 0; i < points.length; i++) {
         const v = points[i]; // -1.0 to 1.0
         const x = padLeft + i * sliceWidth;
-        const y = padTop + ((1.5 - v) / 3.0) * plotHeight; // mapped relative to -1.5..1.5 bounds
+        const y = padTop + ((0.5 - v) / 1.0) * plotHeight; // mapped relative to -0.5..0.5 bounds
 
         if (i === 0) {
             waveCtx.moveTo(x, y);
@@ -784,23 +803,25 @@ function drawSpectrum() {
     }
 
     // --- 3. FFT Spectrum Curve ---
-    const binCount = analyserNode.frequencyBinCount;
+    const binCount = analyserNode ? analyserNode.frequencyBinCount : 4096;
     const hzPerBin = (SAMPLE_RATE / 2) / binCount;
 
     const points = [];
-    for (let i = 0; i < binCount; i++) {
-        const freq = i * hzPerBin;
-        if (freq < fMin) continue;
-        if (freq > fMax) break;
+    if (isEngineReady && freqData) {
+        for (let i = 0; i < binCount; i++) {
+            const freq = i * hzPerBin;
+            if (freq < fMin) continue;
+            if (freq > fMax) break;
 
-        const x = padLeft + ((freq - fMin) / fSpan) * plotWidth;
-        
-        // byte(0..255) => db(-100..0)
-        const db = (freqData[i] / 255.0) * 100 - 100;
-        const valNorm = (db - (-80)) / (5 - (-80)); // Map -80..5 range
-        const y = padTop + (1.0 - valNorm) * plotHeight;
+            const x = padLeft + ((freq - fMin) / fSpan) * plotWidth;
+            
+            // byte(0..255) => db(-100..0)
+            const db = (freqData[i] / 255.0) * 100 - 100;
+            const valNorm = Math.max(0, (db - (-80)) / (5 - (-80))); // Map -80..5 range and clamp to 0
+            const y = padTop + (1.0 - valNorm) * plotHeight;
 
-        points.push({ x, y });
+            points.push({ x, y });
+        }
     }
 
     if (points.length > 0) {
@@ -845,11 +866,20 @@ function drawSpectrogram() {
     const colImg = specgCtx.createImageData(1, h);
     const pix = colImg.data;
 
-    // Scale frequency bins to match the 512px height
+    const minFreq = 20;
+    const maxFreq = SAMPLE_RATE / 2;
+
+    // Scale frequency bins to match the 512px height using a logarithmic scale
     for (let i = 0; i < h; i++) {
-        const binIndex = Math.floor((i / h) * analyserNode.frequencyBinCount);
-        // byte data (0 to 255) maps roughly to -100dB to 0dB
-        const db = (freqData[binIndex] / 255.0) * 100 - 100;
+        let db = -100;
+        if (isEngineReady && freqData && analyserNode) {
+            const hzPerBin = maxFreq / analyserNode.frequencyBinCount;
+            const freq = minFreq * Math.pow(maxFreq / minFreq, i / h);
+            const binIndex = Math.floor(freq / hzPerBin);
+            const safeBinIndex = Math.max(0, Math.min(analyserNode.frequencyBinCount - 1, binIndex));
+            // byte data (0 to 255) maps roughly to -100dB to 0dB
+            db = (freqData[safeBinIndex] / 255.0) * 100 - 100;
+        }
 
         // Normalize between PyQt spectrogram bounds [-80dB, 5dB]
         let v = (db - (-80)) / (5 - (-80));
@@ -880,6 +910,64 @@ function drawSpectrogram() {
         pix[pixelIdx + 3] = 255; // Alpha
     }
 
-    // Inject the new column at the right edge
+    // Insert new 1px column at the right edge
     specgCtx.putImageData(colImg, w - 1, 0);
+    
+    drawSpectrogramAxis();
+}
+
+function drawSpectrogramAxis() {
+    if (!specgAxisCanvas || !specgAxisCtx) return;
+
+    const aw = specgAxisCanvas.width;
+    const ah = specgAxisCanvas.height;
+    if (aw === 0 || ah === 0) return;
+
+    specgAxisCtx.clearRect(0, 0, aw, ah);
+
+    const padLeft = 65; // Match padding of other plots
+
+    // Draw dark semi-transparent overlay behind the axis so text is legible
+    specgAxisCtx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    specgAxisCtx.fillRect(0, 0, padLeft, ah);
+
+    specgAxisCtx.fillStyle = '#cbd5e1';
+    specgAxisCtx.font = '10px var(--font-mono)';
+    specgAxisCtx.textAlign = 'right';
+    specgAxisCtx.textBaseline = 'middle';
+
+    const minFreq = 20;
+    const maxFreq = SAMPLE_RATE / 2;
+    const freqs = [50, 100, 250, 500, 1000, 2500, 5000, 10000, 20000];
+    
+    freqs.forEach(f => {
+        // Logarithmic ratio
+        const ratio = Math.log(f / minFreq) / Math.log(maxFreq / minFreq);
+        // Map to pixel coordinate (inverted so high is top)
+        const y = ah - 1 - (ratio * ah);
+        
+        let label = `${f}Hz`;
+        if (f >= 1000) label = `${f/1000}kHz`;
+        
+        // Draw tick line across
+        specgAxisCtx.beginPath();
+        specgAxisCtx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        specgAxisCtx.moveTo(padLeft, y);
+        specgAxisCtx.lineTo(aw, y);
+        specgAxisCtx.stroke();
+        
+        // Draw text
+        specgAxisCtx.fillStyle = '#cbd5e1';
+        specgAxisCtx.fillText(label, padLeft - 6, y);
+    });
+
+    // Left axis title
+    specgAxisCtx.save();
+    specgAxisCtx.translate(15, ah / 2);
+    specgAxisCtx.rotate(-Math.PI / 2);
+    specgAxisCtx.textAlign = 'center';
+    specgAxisCtx.fillStyle = '#cbd5e1';
+    specgAxisCtx.font = '10px var(--font-primary)';
+    specgAxisCtx.fillText('Frequency', 0, 0);
+    specgAxisCtx.restore();
 }
