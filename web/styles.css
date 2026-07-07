@@ -1,0 +1,543 @@
+/* --- Reset & Global Variables --- */
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+:root {
+    --font-primary: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Noto Sans JP', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    
+    /* PyQt Classic Light Fusion Color Palette (Not dark gray, but authentic light grey) */
+    --bg-main: #efefef;       /* Standard system window background */
+    --panel-bg: #f5f5f5;      /* Slightly lighter group widget background */
+    --border-dark: #b5b5b5;   /* Defined box-borders */
+    
+    --text-primary: #000000;  /* Standard black text */
+    --text-muted: #555555;    /* Muted label/hint text */
+    
+    --accent-blue: #007acc;   /* Active selection highlight blue */
+    --accent-blue-dark: #005999;
+    
+    --white-key-bg: #ffffff;
+    --black-key-bg: #000000;
+}
+
+html, body {
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden; /* Prevent native browser scrolling */
+    background-color: var(--bg-main);
+}
+
+body {
+    color: var(--text-primary);
+    font-family: var(--font-primary);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* --- App Layout Container --- */
+.app-container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    gap: 0;
+}
+
+/* --- Workspace Split (Qt Stretch factors: Left=2, Right=3) --- */
+.main-layout {
+    flex: 1;
+    display: flex;
+    gap: 12px;
+    overflow: hidden; /* Clip viewport to exact size */
+}
+
+/* --- Left Panel: Controls & Keyboard --- */
+.left-panel {
+    flex: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 320px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+/* Scrollbars for panels (clean flat scrollbars) */
+.left-panel::-webkit-scrollbar,
+.right-panel::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+.left-panel::-webkit-scrollbar-track,
+.right-panel::-webkit-scrollbar-track {
+    background: transparent;
+}
+.left-panel::-webkit-scrollbar-thumb,
+.right-panel::-webkit-scrollbar-thumb {
+    background: #c2c2c2;
+    border-radius: 3px;
+}
+.left-panel::-webkit-scrollbar-thumb:hover,
+.right-panel::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+}
+
+/* --- Right Panel: Plots --- */
+.right-panel {
+    flex: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+/* --- QGroupBox Fieldset-Legend Flat Styling --- */
+.group-box {
+    border: 1px solid var(--border-dark);
+    border-radius: 4px;
+    padding: 12px;
+    margin: 0;
+    min-width: 0;
+    background: var(--panel-bg);
+}
+
+.group-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    padding: 0 5px;
+}
+
+/* --- Controls Grid (3x2 equivalent of QGridLayout) --- */
+.controls-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+/* --- Voice layouts --- */
+.voice-box {
+    display: flex;
+    flex-direction: column;
+}
+
+.voice-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+    width: 100%;
+}
+
+.value-label {
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    color: var(--text-primary);
+}
+
+/* Vertical slider for voice volumes */
+.vertical-slider {
+    writing-mode: vertical-lr;
+    direction: rtl; /* Makes bottom 0, top 100 */
+    width: 20px;
+    height: 110px;
+    cursor: pointer;
+    background: transparent;
+    appearance: slider-vertical; /* Helps native engine rendering */
+}
+
+/* Dropdown QComboBox Styling */
+.dropdown {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid var(--border-dark);
+    color: #000000;
+    font-size: 0.75rem;
+    padding: 3px 6px;
+    border-radius: 2px;
+    outline: none;
+    font-family: var(--font-mono);
+    cursor: pointer;
+}
+.dropdown:focus {
+    border-color: var(--accent-blue);
+}
+
+/* --- Global Settings styling --- */
+.global-box {
+    grid-column: span 2;
+}
+
+.global-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.master-vol-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.horizontal-slider {
+    width: 100%;
+    height: 18px;
+    cursor: pointer;
+}
+
+.checkboxes-layout {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+/* Flat Checkbox */
+.qt-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    color: var(--text-primary);
+    cursor: pointer;
+    user-select: none;
+}
+
+.qt-checkbox input[type="checkbox"] {
+    width: 13px;
+    height: 13px;
+    accent-color: var(--accent-blue);
+    cursor: pointer;
+}
+
+/* --- Piano Keyboard sequential side-by-side --- */
+.keyboard-container {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin-top: auto;
+    padding: 10px 0;
+    border-top: 1px solid var(--border-dark);
+}
+
+.keyboard {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0; /* Spacing: 0 exactly as setSpacing(0) in ui.py */
+    background: transparent;
+}
+
+.white-key {
+    background: var(--white-key-bg);
+    color: #000000;
+    height: 140px;
+    width: 30px;
+    border: 1px solid #7a7a7a;
+    border-radius: 0;
+    font-size: 0.65rem;
+    font-family: var(--font-mono);
+    font-weight: bold;
+    text-align: center;
+    padding-bottom: 6px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    box-sizing: border-box;
+    user-select: none;
+    transition: background 0.05s;
+}
+
+.black-key {
+    background: var(--black-key-bg);
+    color: #ffffff;
+    height: 100px;
+    width: 22px;
+    border: 1px solid #7a7a7a;
+    border-radius: 0;
+    font-size: 0.55rem;
+    font-family: var(--font-mono);
+    font-weight: bold;
+    text-align: center;
+    padding-bottom: 4px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    box-sizing: border-box;
+    margin: 0;
+    user-select: none;
+    transition: background 0.05s;
+}
+
+.white-key:hover { background: #e6e6e6; }
+.black-key:hover { background: #222222; }
+
+/* Active colors (matching blue Qt selected look) */
+.white-key.active {
+    background-color: var(--accent-blue) !important;
+    color: #ffffff !important;
+}
+
+.black-key.active {
+    background-color: var(--accent-blue-dark) !important;
+    color: #ffffff !important;
+}
+
+/* --- Plot Tabs Bar (Default Hidden in Landscape) --- */
+.plot-tabs-bar {
+    display: none; /* Hidden by default in landscape */
+    gap: 2px;
+    width: 100%;
+}
+
+.plot-tab {
+    flex: 1;
+    background: #e5e5e5;
+    border: 1px solid var(--border-dark);
+    border-bottom: none;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+    padding: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-family: var(--font-primary);
+    text-align: center;
+    outline: none;
+}
+
+.plot-tab:hover {
+    background: #eaeaea;
+}
+
+.plot-tab.active {
+    background: #ffffff;
+    border-color: var(--border-dark);
+    border-bottom: 2px solid var(--accent-blue);
+    color: #000000;
+}
+
+/* --- Right Panel: Plots (Waveform, Spectrum, Spectrogram) --- */
+.plot-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--bg-main);
+    border: 1px solid var(--border-dark);
+    border-radius: 4px;
+    padding: 6px;
+}
+
+.plot-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    padding: 0 4px;
+}
+
+.plot-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-family: var(--font-primary);
+}
+
+.plot-hint {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    font-family: var(--font-primary);
+}
+
+.canvas-container {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    background: #000000; /* PyQt graph absolute black background */
+    border: 1px solid var(--border-dark);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+}
+
+.canvas-container canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* --- HTML5 Fullscreen Loading Overlays --- */
+.overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--bg-main);
+    z-index: 1000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.loader-content {
+    text-align: center;
+    max-width: 400px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid rgba(0, 0, 0, 0.1);
+    border-top: 3px solid var(--accent-blue);
+    border-radius: 50%;
+    animation: spin 1s infinite linear;
+    margin-bottom: 1.5rem;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.loader-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 0.5rem;
+}
+
+.loader-status {
+    font-size: 0.8rem;
+    font-family: var(--font-mono);
+    color: var(--accent-blue);
+}
+
+.start-icon {
+    font-size: 2rem;
+    color: var(--accent-blue);
+}
+
+.btn-start {
+    font-family: var(--font-primary);
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #fff;
+    background: var(--accent-blue);
+    border: none;
+    padding: 8px 24px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+}
+
+.btn-start:hover {
+    background: #0088e0;
+}
+
+.btn-start:active {
+    transform: translateY(1px);
+}
+
+/* --- 📱 RESPONSIVE MEDIA QUERIES (1画面・縦長・横長完全対応) --- */
+@media (max-width: 900px) or (orientation: portrait) {
+    .main-layout {
+        flex-direction: column-reverse; /* Controls at bottom, graphs at top */
+        gap: 8px;
+        overflow: hidden;
+    }
+    
+    .left-panel {
+        flex: 1.2;
+        min-height: 0;
+        overflow-y: auto;
+        gap: 8px;
+        padding-right: 4px;
+    }
+    
+    .right-panel {
+        flex: 1.0;
+        min-height: 240px;
+        flex-shrink: 0;
+        gap: 0px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* Show tabs bar in portrait */
+    .plot-tabs-bar {
+        display: flex;
+    }
+
+    /* Tabbed display: hide inactive plots, stretch active plot */
+    .plot-card {
+        display: none !important;
+        flex: 1;
+        min-height: 0;
+    }
+
+    .plot-card.active {
+        display: flex !important;
+        border-top-left-radius: 0;
+        border-top-right-radius: 0;
+    }
+    
+    .controls-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+    }
+    
+    .global-box {
+        grid-column: span 2;
+    }
+    
+    .keyboard-container {
+        padding: 5px 0;
+    }
+    
+    .white-key {
+        height: 100px;
+        width: 22px;
+        font-size: 0.5rem;
+    }
+    
+    .black-key {
+        height: 70px;
+        width: 16px;
+        font-size: 0.45rem;
+    }
+}
+
+/* Height-constrained wide screen laptop optimization */
+@media (max-height: 580px) and (min-width: 901px) {
+    .white-key {
+        height: 100px;
+    }
+    .black-key {
+        height: 70px;
+    }
+}

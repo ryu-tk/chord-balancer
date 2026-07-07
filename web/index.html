@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chord Synthesizer</title>
+    <!-- Google Fonts: Noto Sans JP & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <!-- Pyodide CDN -->
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.26.1/full/pyodide.js"></script>
+    <link rel="stylesheet" href="styles.css?v=3">
+</head>
+<body>
+    <!-- App Container -->
+    <div class="app-container">
+        <!-- Main Workspace (Qt Split View layout: Left Panel (2) and Right Panel (3)) -->
+        <main class="main-layout">
+            <!-- Left Panel: Controls & Keyboard -->
+            <section class="left-panel">
+                <!-- Controls Grid (3x2 equivalent of QGridLayout) -->
+                <div class="controls-grid">
+                    <!-- Root Voice (GroupBox) -->
+                    <fieldset class="group-box voice-box" id="voice-0">
+                        <legend class="group-title">Root</legend>
+                        <div class="voice-layout">
+                            <span class="value-label" id="v0-vol-val">Vol: 80%</span>
+                            <input type="range" id="v0-vol" min="0" max="100" value="80" class="slider vertical-slider">
+                            <select id="v0-wave" class="dropdown"></select>
+                        </div>
+                    </fieldset>
+
+                    <!-- Third Voice (GroupBox) -->
+                    <fieldset class="group-box voice-box" id="voice-1">
+                        <legend class="group-title">Third</legend>
+                        <div class="voice-layout">
+                            <span class="value-label" id="v1-vol-val">Vol: 60%</span>
+                            <input type="range" id="v1-vol" min="0" max="100" value="60" class="slider vertical-slider">
+                            <select id="v1-wave" class="dropdown"></select>
+                        </div>
+                    </fieldset>
+
+                    <!-- Fifth Voice (GroupBox) -->
+                    <fieldset class="group-box voice-box" id="voice-2">
+                        <legend class="group-title">Fifth</legend>
+                        <div class="voice-layout">
+                            <span class="value-label" id="v2-vol-val">Vol: 60%</span>
+                            <input type="range" id="v2-vol" min="0" max="100" value="60" class="slider vertical-slider">
+                            <select id="v2-wave" class="dropdown"></select>
+                        </div>
+                    </fieldset>
+
+                    <!-- Seventh Voice (GroupBox) -->
+                    <fieldset class="group-box voice-box" id="voice-3">
+                        <legend class="group-title">Seventh</legend>
+                        <div class="voice-layout">
+                            <span class="value-label" id="v3-vol-val">Vol: 50%</span>
+                            <input type="range" id="v3-vol" min="0" max="100" value="50" class="slider vertical-slider">
+                            <select id="v3-wave" class="dropdown"></select>
+                        </div>
+                    </fieldset>
+
+                    <!-- Global Controls (GroupBox spanning 2 columns) -->
+                    <fieldset class="group-box global-box">
+                        <legend class="group-title">Global</legend>
+                        <div class="global-layout">
+                            <div class="master-vol-group">
+                                <span class="value-label" id="master-vol-val">Master Volume: 50%</span>
+                                <input type="range" id="master-volume" min="0" max="100" value="50" class="slider horizontal-slider">
+                            </div>
+
+                            <div class="checkboxes-layout">
+                                <label class="qt-checkbox">
+                                    <input type="checkbox" id="chk-minor">
+                                    <span class="checkbox-label">Minor Chord</span>
+                                </label>
+                                
+                                <label class="qt-checkbox">
+                                    <input type="checkbox" id="chk-7th">
+                                    <span class="checkbox-label">Add 7th</span>
+                                </label>
+
+                                <label class="qt-checkbox">
+                                    <input type="checkbox" id="chk-hold">
+                                    <span class="checkbox-label">Hold Note</span>
+                                </label>
+
+                                <label class="qt-checkbox">
+                                    <input type="checkbox" id="chk-equal">
+                                    <span class="checkbox-label">Equal Temperament (平均律)</span>
+                                </label>
+                            </div>
+                        </div>
+                    </fieldset>
+                </div>
+
+                <!-- Keyboard (Piano keys stacked horizontally side-by-side sequentially with top align) -->
+                <div class="keyboard-container">
+                    <div class="keyboard" id="piano-keyboard">
+                        <!-- Sequential keys from C4 to C5 generated in app.js exactly matching PianoKey(n) in ui.py -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Visualizations (Waveform, Spectrum (FFT), Spectrogram) -->
+            <section class="right-panel">
+                <!-- Plot Tabs Bar (Only visible in portrait mode) -->
+                <div class="plot-tabs-bar" id="plot-tabs">
+                    <button class="plot-tab active" data-plot="0">Waveform</button>
+                    <button class="plot-tab" data-plot="1">Spectrum (FFT)</button>
+                    <button class="plot-tab" data-plot="2">Spectrogram</button>
+                </div>
+
+                <!-- Waveform Plot -->
+                <div class="plot-card active" id="plot-card-0">
+                    <div class="plot-header">
+                        <span class="plot-title">Waveform</span>
+                        <span class="plot-hint">ドラッグ：移動 / ホイール：伸縮 / ダブルクリック：リセット</span>
+                    </div>
+                    <div class="canvas-container">
+                        <canvas id="waveform-canvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Spectrum Plot -->
+                <div class="plot-card active" id="plot-card-1">
+                    <div class="plot-header">
+                        <span class="plot-title">Spectrum (FFT)</span>
+                        <span class="plot-hint">ドラッグ：移動 / ホイール：伸縮 / ダブルクリック：リセット</span>
+                    </div>
+                    <div class="canvas-container">
+                        <canvas id="spectrum-canvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Spectrogram Plot -->
+                <div class="plot-card active" id="plot-card-2">
+                    <div class="plot-header">
+                        <span class="plot-title">Spectrogram</span>
+                    </div>
+                    <div class="canvas-container">
+                        <canvas id="spectrogram-canvas"></canvas>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Initialization Loading Overlay -->
+    <div class="overlay active" id="loading-overlay">
+        <div class="loader-content">
+            <div class="spinner"></div>
+            <h2 class="loader-title">Python WASMエンジン起動中</h2>
+            <p class="loader-status" id="loader-status">WebAssemblyバイナリを初期化しています...</p>
+        </div>
+    </div>
+
+
+
+    <script src="app.js?v=3"></script>
+</body>
+</html>
